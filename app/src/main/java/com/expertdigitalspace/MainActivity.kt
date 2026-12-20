@@ -191,4 +191,56 @@ class MainActivity : Activity() {
 
     override fun onPause(){super.onPause();audioTrack?.let{if(audioPlaying)it.pause()};audioPlaying=false}
     override fun onDestroy(){progressHandler.removeCallbacksAndMessages(null);audioTrack?.release();audioTrack=null;super.onDestroy()}
+
+    private fun bottomNav():LinearLayout {
+        val bar=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,24);setPadding(dp(7),dp(7),dp(7),dp(7));elevation=dp(8).toFloat()}
+        listOf("Головна" to "⌂","Каталог" to "⌕","Бібліотека" to "▤","Профіль" to "♡").forEach { (name,icon) ->
+            val active=page==name
+            val cell=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=if(active)shape(Color.rgb(241,235,243),18)else null;setPadding(dp(5),dp(6),dp(5),dp(6));setOnClickListener{page=name;show()}}
+            cell.addView(label(icon,20f,if(active)plum else muted,true).apply{gravity=Gravity.CENTER})
+            cell.addView(label(name,9f,if(active)plum else muted,active).apply{gravity=Gravity.CENTER;setPadding(0,dp(2),0,0)})
+            bar.addView(cell,LinearLayout.LayoutParams(0,-2,1f))
+        }
+        return LinearLayout(this).apply{setPadding(dp(20),dp(8),dp(20),dp(12));setBackgroundColor(bg);addView(bar,LinearLayout.LayoutParams(-1,-2))}
+    }
+    private fun pageTitle(parent:LinearLayout,title:String,sub:String) {
+        parent.addView(label("✦  Тиха хвиля",14f,plum,true).apply{setPadding(0,dp(10),0,dp(22))})
+        parent.addView(label(title,27f,plum,true))
+        parent.addView(label(sub,13f,muted,false).apply{setPadding(0,dp(5),0,dp(22))})
+    }
+    private fun sectionHeader(parent:LinearLayout,title:String,action:String?) {
+        val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(24),0,dp(12))}
+        row.addView(label(title,18f,plum,true),LinearLayout.LayoutParams(0,-2,1f))
+        if(action!=null)row.addView(label(action,12f,muted,true))
+        parent.addView(row)
+    }
+    private fun smallCard(parent:LinearLayout,icon:String,title:String,sub:String,play:Boolean=false) {
+        val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,20);setPadding(dp(14),dp(14),dp(14),dp(14))}
+        row.addView(label(icon,19f,plum,true).apply{gravity=Gravity.CENTER;background=shape(Color.rgb(242,237,242),16);setPadding(dp(12),dp(10),dp(12),dp(10))})
+        val texts=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,0,0)}
+        texts.addView(label(title,14f,plum,true));texts.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
+        row.addView(texts,LinearLayout.LayoutParams(0,-2,1f));row.addView(label(if(play)"▶" else "›",18f,plum,true))
+        row.setOnClickListener{if(title=="Вечірня практика"&&purchased){page="Плеєр";show()}else if(title=="Тиха пауза")Toast.makeText(this,"Безкоштовний демо-матеріал",Toast.LENGTH_SHORT).show()}
+        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(row,lp)
+    }
+    private fun setting(parent:LinearLayout,title:String,sub:String,click:()->Unit) {
+        val row=LinearLayout(this).apply{orientation=1;background=shape(Color.WHITE,18);setPadding(dp(15),dp(14),dp(15),dp(14));setOnClickListener{click()}}
+        row.addView(label(title,14f,plum,true));row.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
+        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);parent.addView(row,lp)
+    }
+    private fun empty(parent:LinearLayout,title:String,sub:String,action:(()->Unit)?=null) {
+        val box=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=shape(Color.WHITE,24);setPadding(dp(24),dp(34),dp(24),dp(34))}
+        box.addView(label("☾",38f,plum,true).apply{gravity=Gravity.CENTER})
+        box.addView(label(title,17f,plum,true).apply{gravity=Gravity.CENTER;setPadding(0,dp(12),0,dp(5))})
+        box.addView(label(sub,12f,muted,false).apply{gravity=Gravity.CENTER})
+        if(action!=null)box.addView(label("Відкрити каталог  →",12f,plum,true).apply{gravity=Gravity.CENTER;background=shape(lavender,20);setPadding(dp(16),dp(11),dp(16),dp(11));setOnClickListener{action()}},LinearLayout.LayoutParams(-1,-2))
+        parent.addView(box)
+    }
+    private fun demoPurchase() {
+        AlertDialog.Builder(this).setTitle("Демо-покупка").setMessage("Це демонстрація. Кошти не списуються.").setNegativeButton("Скасувати",null).setPositiveButton("Підтвердити"){_,_->purchased=true;page="Бібліотека";show()}.show()
+    }
+    private fun label(text:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{textSize=size;setTextColor(color);typeface=if(bold)Typeface.create("sans-serif-medium",Typeface.NORMAL)else Typeface.create("sans-serif",Typeface.NORMAL);this.text=text}
+    private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+    private fun gradient(colors:IntArray,radius:Int)=GradientDrawable(GradientDrawable.Orientation.TL_BR,colors).apply{cornerRadius=dp(radius).toFloat()}
+    private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
 }
