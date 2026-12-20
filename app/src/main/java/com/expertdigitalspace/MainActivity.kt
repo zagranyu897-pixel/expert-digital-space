@@ -21,7 +21,11 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(132, 119, 128)
     private val lavender = Color.rgb(231, 222, 239)
     private val prefs by lazy { getSharedPreferences("local_demo", Context.MODE_PRIVATE) }
-    private var audioTrack: AudioTrack? = null\n    private var audioPlaying = false\n    private val audioSamples = 16000 * 8\n    private val progressHandler = Handler(Looper.getMainLooper())\n    private var page = "Головна"
+    private var audioTrack: AudioTrack? = null
+    private var audioPlaying = false
+    private val audioSamples = 16000 * 8
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private var page = "Головна"
     private var purchased: Boolean
         get() = prefs.getBoolean("purchased", false)
         set(v) { prefs.edit().putBoolean("purchased", v).apply() }
@@ -90,7 +94,8 @@ class MainActivity : Activity() {
         top.addView(badge); top.addView(Space(this),LinearLayout.LayoutParams(0,1,1f))
         top.addView(label("♫",23f,Color.WHITE,true))
         card.addView(top)
-        card.addView(label("Вечірня\nпрактика",28f,Color.WHITE,true).apply { setLineSpacing(dp(1).toFloat(),1f); setPadding(0,dp(23),0,dp(7)) })
+        card.addView(label("Вечірня
+практика",28f,Color.WHITE,true).apply { setLineSpacing(dp(1).toFloat(),1f); setPadding(0,dp(23),0,dp(7)) })
         card.addView(label("Відпустіть напругу й поверніться до себе.",13f,Color.rgb(239,230,238),false))
         val bottom=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(20),0,0) }
         bottom.addView(label("12 хв  ·  $price грн",12f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
