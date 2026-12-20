@@ -192,4 +192,4 @@ class MainActivity : Activity() {
 
     override fun onPause(){super.onPause();audioTrack?.let{if(audioPlaying)it.pause()};audioPlaying=false}
     override fun onDestroy(){progressHandler.removeCallbacksAndMessages(null);audioTrack?.release();audioTrack=null;super.onDestroy()}
-
+}
