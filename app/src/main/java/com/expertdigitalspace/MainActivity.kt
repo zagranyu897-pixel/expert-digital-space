@@ -94,8 +94,7 @@ class MainActivity : Activity() {
         top.addView(badge); top.addView(Space(this),LinearLayout.LayoutParams(0,1,1f))
         top.addView(label("♫",23f,Color.WHITE,true))
         card.addView(top)
-        card.addView(label("Вечірня
-практика",28f,Color.WHITE,true).apply { setLineSpacing(dp(1).toFloat(),1f); setPadding(0,dp(23),0,dp(7)) })
+        card.addView(label("Вечірня практика",28f,Color.WHITE,true).apply { setLineSpacing(dp(1).toFloat(),1f); setPadding(0,dp(23),0,dp(7)) })
         card.addView(label("Відпустіть напругу й поверніться до себе.",13f,Color.rgb(239,230,238),false))
         val bottom=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(20),0,0) }
         bottom.addView(label("12 хв  ·  $price грн",12f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
