@@ -1,0 +1,12 @@
+{
+  "name": "Expert Digital Space",
+  "short_name": "EDS",
+  "description": "Панель агентства та демо-простори експертів",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f6f3",
+  "theme_color": "#563a53",
+  "lang": "uk",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
