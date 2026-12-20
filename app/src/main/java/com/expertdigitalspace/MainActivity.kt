@@ -4,13 +4,16 @@ import android.app.*
 import android.os.Bundle
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.*
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(249, 246, 242)
-    private val plum = Color.rgb(91, 48, 82)
-    private val lavender = Color.rgb(226, 216, 239)
+    private val bg = Color.rgb(249, 247, 244)
+    private val plum = Color.rgb(83, 48, 74)
+    private val muted = Color.rgb(132, 119, 128)
+    private val lavender = Color.rgb(231, 222, 239)
     private val prefs by lazy { getSharedPreferences("local_demo", Context.MODE_PRIVATE) }
     private var page = "Головна"
     private var purchased: Boolean
@@ -23,60 +26,167 @@ class MainActivity : Activity() {
         get() = prefs.getInt("price", 390)
         set(v) { prefs.edit().putInt("price", v).apply() }
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); show() }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        show()
+    }
 
     private fun show() {
-        val root = LinearLayout(this).apply { orientation = 1; setPadding(22, 26, 22, 14); setBackgroundColor(bg) }
-        val title = TextView(this).apply { text = "Тиха хвиля"; textSize = 28f; setTextColor(plum); gravity = Gravity.CENTER; setPadding(0,8,0,18) }
-        root.addView(title)
-        val content = LinearLayout(this).apply { orientation = 1; setPadding(4, 8, 4, 8) }
-        root.addView(content, LinearLayout.LayoutParams(-1,0,1f))
-        when(page) {
-            "Головна" -> {
-                heading(content, "Практики для спокійного вечора")
-                card(content, "Вечірня практика", "Аудіозапис · 12 хвилин · $price грн")
-                button(content, if(purchased) "Слухати" else "Спробувати демопокупку", lavender) {
-                    if(purchased) { page="Плеєр"; show() } else AlertDialog.Builder(this).setTitle("Демо-покупка").setMessage("Це демонстрація. Кошти не списуються.").setNegativeButton("Скасувати", null).setPositiveButton("Підтвердити") { _,_ -> purchased=true; page="Бібліотека"; show() }.show()
-                }
-                if (!published) note(content, "Запись скрыта из каталога владельцем.")
-            }
-            "Каталог" -> {
-                heading(content,"Каталог")
-                if(published) { card(content,"Вечірня практика","Для завершення дня · 12 хвилин · $price грн"); button(content,"Переглянути",lavender){ page="Головна"; show() } }
-                else note(content,"Поки що немає опублікованих матеріалів.")
-                card(content,"Безкоштовне знайомство","Демо-фрагмент аудіозапису · 2 хвилини")
-            }
-            "Бібліотека" -> {
-                heading(content,"Ваша бібліотека")
-                if(purchased) { card(content,"Вечірня практика","Доступна на цьому пристрої"); button(content,"Слухати",lavender){page="Плеєр";show()} }
-                else note(content,"Тут з’являться придбані матеріали.")
-            }
-            "Профіль" -> {
-                heading(content,"Профіль та демо-керування")
-                note(content,"Дані зберігаються лише на цьому телефоні. Вхід і сервер не потрібні.")
-                button(content,"Змінити ціну: $price грн",lavender){ val input=EditText(this).apply{inputType=2;setText(price.toString())}; AlertDialog.Builder(this).setTitle("Ціна, грн").setView(input).setNegativeButton("Скасувати",null).setPositiveButton("Зберегти"){_,_->price=input.text.toString().toIntOrNull()?.coerceAtLeast(0)?:price;show()}.show() }
-                button(content,if(published) "Зняти з каталогу" else "Опублікувати",lavender){published=!published;show()}
-                button(content,"Скинути демо",lavender){ AlertDialog.Builder(this).setMessage("Очистити покупки й повернути початкові налаштування?").setNegativeButton("Скасувати",null).setPositiveButton("Скинути"){_,_->prefs.edit().clear().apply();page="Головна";show()}.show() }
-                if(purchased) note(content,"Демо-замовлення: Вечірня практика · $price грн")
-            }
-            "Плеєр" -> {
-                heading(content,"Вечірня практика")
-                note(content,"Демонстраційний плеєр. Ваш прогрес збережено на цьому пристрої.")
-                val seek=SeekBar(this).apply{max=100;progress=prefs.getInt("progress",0);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){if(u)prefs.edit().putInt("progress",p).apply()};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?) {}})}
-                content.addView(seek)
-                button(content,"▶  Відтворити демофрагмент",lavender){Toast.makeText(this,"Для відтворення добавьте аудиофайл проекта",Toast.LENGTH_LONG).show()}
-                button(content,"← До бібліотеки",lavender){page="Бібліотека";show()}
-            }
+        val root = LinearLayout(this).apply { orientation = 1; setBackgroundColor(bg) }
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val content = LinearLayout(this).apply { orientation = 1; setPadding(dp(22), dp(14), dp(22), dp(20)) }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        when (page) {
+            "Головна" -> home(content)
+            "Каталог" -> catalog(content)
+            "Бібліотека" -> library(content)
+            "Профіль" -> profile(content)
+            "Плеєр" -> player(content)
         }
-        val nav=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=0 }
-        listOf("Головна","Каталог","Бібліотека","Профіль").forEach { item ->
-            val b=TextView(this).apply { text=item; textSize=12f; gravity=Gravity.CENTER; setTextColor(if(page==item)plum else Color.DKGRAY); setPadding(7,14,7,14); setOnClickListener{page=item;show()} }
-            nav.addView(b,LinearLayout.LayoutParams(0,-2,1f))
-        }
-        root.addView(nav); setContentView(root)
+        root.addView(bottomNav())
+        setContentView(root)
     }
-    private fun heading(parent:LinearLayout,s:String){ parent.addView(TextView(this).apply{text=s;textSize=22f;setTextColor(plum);setPadding(4,12,4,18)}) }
-    private fun note(parent:LinearLayout,s:String){parent.addView(TextView(this).apply{text=s;textSize=15f;setTextColor(Color.DKGRAY);setPadding(12,16,12,16)})}
-    private fun card(parent:LinearLayout,h:String,sub:String){ val box=LinearLayout(this).apply{orientation=1;setPadding(18,18,18,18);setBackgroundColor(Color.WHITE)}; box.addView(TextView(this).apply{text=h;textSize=19f;setTextColor(plum)});box.addView(TextView(this).apply{text=sub;textSize=14f;setTextColor(Color.DKGRAY);setPadding(0,8,0,0)});val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=12;parent.addView(box,lp)}
-    private fun button(parent:LinearLayout,label:String,color:Int,click:()->Unit){val b=Button(this).apply{text=label;setTextColor(plum);setBackgroundColor(color);setOnClickListener{click()}};val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=8;parent.addView(b,lp)}
+
+    private fun home(parent: LinearLayout) {
+        val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = 0 }
+        val mark = label("✦", 20f, plum, true).apply { gravity = Gravity.CENTER; background = shape(Color.rgb(237, 229, 239), 18); setPadding(dp(12),dp(9),dp(12),dp(9)) }
+        brand.addView(mark)
+        val brandText = LinearLayout(this).apply { orientation=1; setPadding(dp(10),0,0,0) }
+        brandText.addView(label("Тиха хвиля", 19f, plum, true))
+        brandText.addView(label("ПРОСТІР ПРАКТИК", 9f, muted, true).apply { letterSpacing=.16f; setPadding(0,dp(2),0,0) })
+        brand.addView(brandText, LinearLayout.LayoutParams(0,-2,1f))
+        brand.addView(label("⋯", 25f, plum, true).apply { gravity=Gravity.CENTER; background=shape(Color.WHITE,18); setPadding(dp(13),0,dp(13),dp(3)); setOnClickListener{page="Профіль";show()} })
+        parent.addView(brand)
+        val intro=label("Доброго вечора",25f,plum,true)
+        intro.setPadding(0,dp(28),0,dp(4)); parent.addView(intro)
+        parent.addView(label("Знайдіть хвилину для себе",14f,muted,false).apply{setPadding(0,0,0,dp(20))})
+        if(published) hero(parent)
+        sectionHeader(parent,"Для вашого настрою","Усі")
+        val chips=LinearLayout(this).apply { orientation=0 }
+        listOf("Розслаблення","Сон","Фокус").forEachIndexed { i,s ->
+            val c=label(s,12f,if(i==0) Color.WHITE else plum,true).apply { gravity=Gravity.CENTER; background=shape(if(i==0)plum else Color.WHITE,22); setPadding(dp(14),dp(10),dp(14),dp(10)) }
+            val lp=LinearLayout.LayoutParams(-2,-2); lp.rightMargin=dp(8); chips.addView(c,lp)
+        }
+        parent.addView(chips)
+        sectionHeader(parent,"Популярне","Дивитися все")
+        smallCard(parent,"☾","Тиха пауза","Безкоштовно · 3 хв")
+        if(purchased) smallCard(parent,"♫","Вечірня практика","У вашій бібліотеці · 12 хв")
+    }
+
+    private fun hero(parent: LinearLayout) {
+        val card=LinearLayout(this).apply { orientation=1; setPadding(dp(22),dp(20),dp(22),dp(20)); background=gradient(intArrayOf(Color.rgb(103,73,101),Color.rgb(75,53,78)),26) }
+        val top=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+        val badge=label("ПРАКТИКА ДНЯ",10f,Color.WHITE,true).apply { letterSpacing=.12f; background=shape(Color.argb(45,255,255,255),18); setPadding(dp(10),dp(7),dp(10),dp(7)) }
+        top.addView(badge); top.addView(Space(this),LinearLayout.LayoutParams(0,1,1f))
+        top.addView(label("♫",23f,Color.WHITE,true))
+        card.addView(top)
+        card.addView(label("Вечірня\nпрактика",28f,Color.WHITE,true).apply { setLineSpacing(dp(1).toFloat(),1f); setPadding(0,dp(23),0,dp(7)) })
+        card.addView(label("Відпустіть напругу й поверніться до себе.",13f,Color.rgb(239,230,238),false))
+        val bottom=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(20),0,0) }
+        bottom.addView(label("12 хв  ·  $price грн",12f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
+        val cta=label(if(purchased)"Слухати  →" else "Відкрити  →",12f,plum,true).apply { gravity=Gravity.CENTER; background=shape(Color.rgb(247,241,246),22); setPadding(dp(15),dp(12),dp(15),dp(12)); setOnClickListener { if(purchased){page="Плеєр";show()}else demoPurchase() } }
+        bottom.addView(cta); card.addView(bottom)
+        val lp=LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(8); parent.addView(card,lp)
+    }
+
+    private fun catalog(parent:LinearLayout) {
+        pageTitle(parent,"Каталог","Оберіть практику для себе")
+        if(published) { hero(parent); smallCard(parent,"♫","Вечірня практика","Аудіо · 12 хв · $price грн") }
+        else empty(parent,"Каталог тимчасово порожній","Завітайте трохи пізніше.")
+        smallCard(parent,"☾","Тиха пауза","Безкоштовно · 3 хв")
+    }
+    private fun library(parent:LinearLayout) {
+        pageTitle(parent,"Бібліотека","Усе, що ви придбали")
+        if(purchased) smallCard(parent,"♫","Вечірня практика","Готова до прослуховування · 12 хв",true)
+        else empty(parent,"Тут буде ваша перша практика","Знайдіть щось для себе в каталозі.") {
+            page="Каталог";show()
+        }
+    }
+    private fun profile(parent:LinearLayout) {
+        pageTitle(parent,"Ваш простір","Налаштування демо")
+        smallCard(parent,"♡","Локальний профіль","Дані зберігаються на цьому пристрої")
+        sectionHeader(parent,"Керування вітриною",null)
+        setting(parent,"Ціна практики","$price грн") {
+            val input=EditText(this).apply{inputType=2;setText(price.toString())}
+            AlertDialog.Builder(this).setTitle("Ціна, грн").setView(input).setNegativeButton("Скасувати",null).setPositiveButton("Зберегти"){_,_->price=input.text.toString().toIntOrNull()?.coerceAtLeast(0)?:price;show()}.show()
+        }
+        setting(parent,if(published)"Практика опублікована" else "Практика прихована",if(published)"Показується в каталозі" else "Не показується в каталозі"){published=!published;show()}
+        sectionHeader(parent,"Демо",null)
+        setting(parent,"Історія замовлень",if(purchased)"1 демо-замовлення" else "Поки немає замовлень"){}
+        setting(parent,"Скинути демо","Повернути початковий стан"){AlertDialog.Builder(this).setMessage("Очистити покупку й налаштування демо?").setNegativeButton("Скасувати",null).setPositiveButton("Скинути"){_,_->prefs.edit().clear().apply();page="Головна";show()}.show()}
+    }
+    private fun player(parent:LinearLayout) {
+        pageTitle(parent,"Зараз звучить","ВЕЧІРНЯ ПРАКТИКА")
+        val art=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=gradient(intArrayOf(Color.rgb(214,195,220),Color.rgb(157,129,163)),30);layoutParams=LinearLayout.LayoutParams(-1,dp(300))}
+        art.addView(label("☾",68f,Color.WHITE,true).apply{gravity=Gravity.CENTER})
+        parent.addView(art)
+        parent.addView(label("Вечірня практика",23f,plum,true).apply{setPadding(dp(3),dp(22),0,dp(4))})
+        parent.addView(label("М’яке повернення до спокою",14f,muted,false))
+        val seek=SeekBar(this).apply{max=100;progress=prefs.getInt("progress",0);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){if(u)prefs.edit().putInt("progress",p).apply()};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?) {}})}
+        parent.addView(seek)
+        parent.addView(label("Демо-плеєр · аудіофайл ще не додано",12f,muted,false).apply{gravity=Gravity.CENTER;setPadding(0,dp(8),0,dp(16))})
+        val play=label("▶",20f,Color.WHITE,true).apply{gravity=Gravity.CENTER;background=shape(plum,40);setPadding(dp(23),dp(16),dp(23),dp(16));setOnClickListener{Toast.makeText(this@MainActivity,"Демо-плеєр готовий до аудіофайлу",Toast.LENGTH_SHORT).show()}}
+        parent.addView(play,LinearLayout.LayoutParams(-1,dp(62)))
+    }
+
+    private fun bottomNav():LinearLayout {
+        val bar=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,24);setPadding(dp(7),dp(7),dp(7),dp(7));elevation=dp(8).toFloat()}
+        val items=listOf("Головна" to "⌂","Каталог" to "⌕","Бібліотека" to "▤","Профіль" to "♡")
+        items.forEach { (name,icon) ->
+            val active=page==name
+            val cell=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=if(active)shape(Color.rgb(241,235,243),18)else null;setPadding(dp(5),dp(6),dp(5),dp(6));setOnClickListener{page=name;show()}}
+            cell.addView(label(icon,20f,if(active)plum else muted,true).apply{gravity=Gravity.CENTER})
+            cell.addView(label(name,9f,if(active)plum else muted,active).apply{gravity=Gravity.CENTER;setPadding(0,dp(2),0,0)})
+            bar.addView(cell,LinearLayout.LayoutParams(0,-2,1f))
+        }
+        val wrap=LinearLayout(this).apply{setPadding(dp(20),dp(8),dp(20),dp(12));setBackgroundColor(bg);addView(bar,LinearLayout.LayoutParams(-1,-2))}
+        return wrap
+    }
+
+    private fun pageTitle(parent:LinearLayout,title:String,sub:String) {
+        parent.addView(label("✦  Тиха хвиля",14f,plum,true).apply{setPadding(0,dp(10),0,dp(22))})
+        parent.addView(label(title,27f,plum,true))
+        parent.addView(label(sub,13f,muted,false).apply{setPadding(0,dp(5),0,dp(22))})
+    }
+    private fun sectionHeader(parent:LinearLayout,title:String,action:String?) {
+        val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(24),0,dp(12))}
+        row.addView(label(title,18f,plum,true),LinearLayout.LayoutParams(0,-2,1f))
+        if(action!=null) row.addView(label(action,12f,muted,true))
+        parent.addView(row)
+    }
+    private fun smallCard(parent:LinearLayout,icon:String,title:String,sub:String,play:Boolean=false) {
+        val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,20);setPadding(dp(14),dp(14),dp(14),dp(14))}
+        row.addView(label(icon,19f,plum,true).apply{gravity=Gravity.CENTER;background=shape(Color.rgb(242,237,242),16);setPadding(dp(12),dp(10),dp(12),dp(10))})
+        val texts=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,0,0)}
+        texts.addView(label(title,14f,plum,true))
+        texts.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
+        row.addView(texts,LinearLayout.LayoutParams(0,-2,1f))
+        row.addView(label(if(play)"▶" else "›",18f,plum,true))
+        row.setOnClickListener{ if(title=="Вечірня практика"&&purchased){page="Плеєр";show()} else if(title=="Тиха пауза")Toast.makeText(this,"Безкоштовний демо-матеріал",Toast.LENGTH_SHORT).show() }
+        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(row,lp)
+    }
+    private fun setting(parent:LinearLayout,title:String,sub:String,click:()->Unit) {
+        val row=LinearLayout(this).apply{orientation=1;background=shape(Color.WHITE,18);setPadding(dp(15),dp(14),dp(15),dp(14));setOnClickListener{click()}}
+        row.addView(label(title,14f,plum,true));row.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
+        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);parent.addView(row,lp)
+    }
+    private fun empty(parent:LinearLayout,title:String,sub:String,action:(()->Unit)?=null) {
+        val box=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=shape(Color.WHITE,24);setPadding(dp(24),dp(34),dp(24),dp(34))}
+        box.addView(label("☾",38f,plum,true).apply{gravity=Gravity.CENTER})
+        box.addView(label(title,17f,plum,true).apply{gravity=Gravity.CENTER;setPadding(0,dp(12),0,dp(5))})
+        box.addView(label(sub,12f,muted,false).apply{gravity=Gravity.CENTER})
+        if(action!=null){val b=label("Відкрити каталог  →",12f,plum,true).apply{gravity=Gravity.CENTER;background=shape(lavender,20);setPadding(dp(16),dp(11),dp(16),dp(11));setOnClickListener{action()}};box.addView(b,LinearLayout.LayoutParams(-1,-2))}
+        parent.addView(box)
+    }
+    private fun demoPurchase() {
+        AlertDialog.Builder(this).setTitle("Демо-покупка").setMessage("Це демонстрація. Кошти не списуються.").setNegativeButton("Скасувати",null).setPositiveButton("Підтвердити"){_,_->purchased=true;page="Бібліотека";show()}.show()
+    }
+    private fun label(text:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{textSize=size;setTextColor(color);typeface=if(bold)Typeface.create("sans-serif-medium",Typeface.NORMAL) else Typeface.create("sans-serif",Typeface.NORMAL);this.text=text}
+    private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+    private fun gradient(colors:IntArray,radius:Int)=GradientDrawable(GradientDrawable.Orientation.TL_BR,colors).apply{cornerRadius=dp(radius).toFloat()}
+    private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
 }
