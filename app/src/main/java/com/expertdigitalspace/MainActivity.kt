@@ -6,6 +6,11 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.*
 
@@ -15,7 +20,7 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(132, 119, 128)
     private val lavender = Color.rgb(231, 222, 239)
     private val prefs by lazy { getSharedPreferences("local_demo", Context.MODE_PRIVATE) }
-    private var page = "Головна"
+    private var audioTrack: AudioTrack? = null\n    private var audioPlaying = false\n    private val audioSamples = 16000 * 8\n    private val progressHandler = Handler(Looper.getMainLooper())\n    private var page = "Головна"
     private var purchased: Boolean
         get() = prefs.getBoolean("purchased", false)
         set(v) { prefs.edit().putBoolean("purchased", v).apply() }
@@ -126,67 +131,59 @@ class MainActivity : Activity() {
         parent.addView(art)
         parent.addView(label("Вечірня практика",23f,plum,true).apply{setPadding(dp(3),dp(22),0,dp(4))})
         parent.addView(label("М’яке повернення до спокою",14f,muted,false))
-        val seek=SeekBar(this).apply{max=100;progress=prefs.getInt("progress",0);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){if(u)prefs.edit().putInt("progress",p).apply()};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?) {}})}
-        parent.addView(seek)
-        parent.addView(label("Демо-плеєр · аудіофайл ще не додано",12f,muted,false).apply{gravity=Gravity.CENTER;setPadding(0,dp(8),0,dp(16))})
-        val play=label("▶",20f,Color.WHITE,true).apply{gravity=Gravity.CENTER;background=shape(plum,40);setPadding(dp(23),dp(16),dp(23),dp(16));setOnClickListener{Toast.makeText(this@MainActivity,"Демо-плеєр готовий до аудіофайлу",Toast.LENGTH_SHORT).show()}}
-        parent.addView(play,LinearLayout.LayoutParams(-1,dp(62)))
-    }
-
-    private fun bottomNav():LinearLayout {
-        val bar=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,24);setPadding(dp(7),dp(7),dp(7),dp(7));elevation=dp(8).toFloat()}
-        val items=listOf("Головна" to "⌂","Каталог" to "⌕","Бібліотека" to "▤","Профіль" to "♡")
-        items.forEach { (name,icon) ->
-            val active=page==name
-            val cell=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=if(active)shape(Color.rgb(241,235,243),18)else null;setPadding(dp(5),dp(6),dp(5),dp(6));setOnClickListener{page=name;show()}}
-            cell.addView(label(icon,20f,if(active)plum else muted,true).apply{gravity=Gravity.CENTER})
-            cell.addView(label(name,9f,if(active)plum else muted,active).apply{gravity=Gravity.CENTER;setPadding(0,dp(2),0,0)})
-            bar.addView(cell,LinearLayout.LayoutParams(0,-2,1f))
+        val seek=SeekBar(this).apply{
+            max=100; progress=prefs.getInt("progress",0)
+            progressTintList=android.content.res.ColorStateList.valueOf(plum)
+            thumbTintList=android.content.res.ColorStateList.valueOf(plum)
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){if(u){prefs.edit().putInt("progress",p).apply();audioTrack?.let{t->val resume=audioPlaying;if(resume)t.pause();t.setPlaybackHeadPosition((audioSamples.toLong()*p/100L).toInt().coerceIn(0,audioSamples-1));if(resume)t.play()}}}
+                override fun onStartTrackingTouch(s:SeekBar?){}
+                override fun onStopTrackingTouch(s:SeekBar?){}
+            })
         }
-        val wrap=LinearLayout(this).apply{setPadding(dp(20),dp(8),dp(20),dp(12));setBackgroundColor(bg);addView(bar,LinearLayout.LayoutParams(-1,-2))}
-        return wrap
+        parent.addView(seek)
+        val times=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+        times.addView(label("Демо-аудіо",11f,muted,false),LinearLayout.LayoutParams(0,-2,1f))
+        times.addView(label("М’який синтезований звук · офлайн",11f,muted,false))
+        parent.addView(times)
+        val play=label(if(audioPlaying)"Ⅱ" else "▶",20f,Color.WHITE,true).apply{
+            gravity=Gravity.CENTER;background=shape(plum,40);setPadding(dp(23),dp(16),dp(23),dp(16))
+            setOnClickListener{toggleAudio();text=if(audioPlaying)"Ⅱ" else "▶"}
+        }
+        val lp=LinearLayout.LayoutParams(-1,dp(62));lp.topMargin=dp(20);parent.addView(play,lp)
+        progressHandler.post(object:Runnable{
+            override fun run(){
+                if(page!="Плеєр")return
+                val t=audioTrack
+                if(audioPlaying&&t!=null){val pos=(t.playbackHeadPosition.toLong()%audioSamples).toInt();val p=(pos*100L/audioSamples).toInt();seek.progress=p;prefs.edit().putInt("progress",p).apply()}
+                progressHandler.postDelayed(this,500)
+            }
+        })
     }
 
-    private fun pageTitle(parent:LinearLayout,title:String,sub:String) {
-        parent.addView(label("✦  Тиха хвиля",14f,plum,true).apply{setPadding(0,dp(10),0,dp(22))})
-        parent.addView(label(title,27f,plum,true))
-        parent.addView(label(sub,13f,muted,false).apply{setPadding(0,dp(5),0,dp(22))})
+    private fun toggleAudio(){
+        val track=audioTrack?:createAudioTrack().also{audioTrack=it}
+        if(audioPlaying){track.pause();audioPlaying=false}
+        else{if(track.playState==AudioTrack.PLAYSTATE_STOPPED){val p=prefs.getInt("progress",0);track.setPlaybackHeadPosition((audioSamples.toLong()*p/100L).toInt().coerceIn(0,audioSamples-1))};track.play();audioPlaying=true}
     }
-    private fun sectionHeader(parent:LinearLayout,title:String,action:String?) {
-        val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(24),0,dp(12))}
-        row.addView(label(title,18f,plum,true),LinearLayout.LayoutParams(0,-2,1f))
-        if(action!=null) row.addView(label(action,12f,muted,true))
-        parent.addView(row)
+    private fun createAudioTrack():AudioTrack{
+        val sampleRate=16000
+        val samples=ShortArray(audioSamples)
+        for(i in samples.indices){
+            val t=i.toDouble()/sampleRate
+            val swell=0.72+0.28*kotlin.math.sin(2*Math.PI*t/8.0)
+            val chord=kotlin.math.sin(2*Math.PI*110*t)+0.62*kotlin.math.sin(2*Math.PI*164.81*t)+0.48*kotlin.math.sin(2*Math.PI*220*t)+0.28*kotlin.math.sin(2*Math.PI*261.63*t)+0.18*kotlin.math.sin(2*Math.PI*329.63*t)
+            samples[i]=(chord*0.075*swell*Short.MAX_VALUE).toInt().toShort()
+        }
+        val format=AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+        val attrs=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+        val track=AudioTrack(attrs,format,samples.size*2,AudioTrack.MODE_STATIC,AudioManager.AUDIO_SESSION_ID_GENERATE)
+        track.write(samples,0,samples.size,AudioTrack.WRITE_BLOCKING)
+        track.setLoopPoints(0,samples.size,-1)
+        track.setPlaybackHeadPosition((audioSamples.toLong()*prefs.getInt("progress",0)/100L).toInt().coerceIn(0,audioSamples-1))
+        return track
     }
-    private fun smallCard(parent:LinearLayout,icon:String,title:String,sub:String,play:Boolean=false) {
-        val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;background=shape(Color.WHITE,20);setPadding(dp(14),dp(14),dp(14),dp(14))}
-        row.addView(label(icon,19f,plum,true).apply{gravity=Gravity.CENTER;background=shape(Color.rgb(242,237,242),16);setPadding(dp(12),dp(10),dp(12),dp(10))})
-        val texts=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,0,0)}
-        texts.addView(label(title,14f,plum,true))
-        texts.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
-        row.addView(texts,LinearLayout.LayoutParams(0,-2,1f))
-        row.addView(label(if(play)"▶" else "›",18f,plum,true))
-        row.setOnClickListener{ if(title=="Вечірня практика"&&purchased){page="Плеєр";show()} else if(title=="Тиха пауза")Toast.makeText(this,"Безкоштовний демо-матеріал",Toast.LENGTH_SHORT).show() }
-        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(row,lp)
-    }
-    private fun setting(parent:LinearLayout,title:String,sub:String,click:()->Unit) {
-        val row=LinearLayout(this).apply{orientation=1;background=shape(Color.WHITE,18);setPadding(dp(15),dp(14),dp(15),dp(14));setOnClickListener{click()}}
-        row.addView(label(title,14f,plum,true));row.addView(label(sub,11f,muted,false).apply{setPadding(0,dp(4),0,0)})
-        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);parent.addView(row,lp)
-    }
-    private fun empty(parent:LinearLayout,title:String,sub:String,action:(()->Unit)?=null) {
-        val box=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;background=shape(Color.WHITE,24);setPadding(dp(24),dp(34),dp(24),dp(34))}
-        box.addView(label("☾",38f,plum,true).apply{gravity=Gravity.CENTER})
-        box.addView(label(title,17f,plum,true).apply{gravity=Gravity.CENTER;setPadding(0,dp(12),0,dp(5))})
-        box.addView(label(sub,12f,muted,false).apply{gravity=Gravity.CENTER})
-        if(action!=null){val b=label("Відкрити каталог  →",12f,plum,true).apply{gravity=Gravity.CENTER;background=shape(lavender,20);setPadding(dp(16),dp(11),dp(16),dp(11));setOnClickListener{action()}};box.addView(b,LinearLayout.LayoutParams(-1,-2))}
-        parent.addView(box)
-    }
-    private fun demoPurchase() {
-        AlertDialog.Builder(this).setTitle("Демо-покупка").setMessage("Це демонстрація. Кошти не списуються.").setNegativeButton("Скасувати",null).setPositiveButton("Підтвердити"){_,_->purchased=true;page="Бібліотека";show()}.show()
-    }
-    private fun label(text:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{textSize=size;setTextColor(color);typeface=if(bold)Typeface.create("sans-serif-medium",Typeface.NORMAL) else Typeface.create("sans-serif",Typeface.NORMAL);this.text=text}
-    private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
-    private fun gradient(colors:IntArray,radius:Int)=GradientDrawable(GradientDrawable.Orientation.TL_BR,colors).apply{cornerRadius=dp(radius).toFloat()}
-    private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
-}
+
+    override fun onPause(){super.onPause();audioTrack?.let{if(audioPlaying)it.pause()};audioPlaying=false}
+    override fun onDestroy(){progressHandler.removeCallbacksAndMessages(null);audioTrack?.release();audioTrack=null;super.onDestroy()}
+
